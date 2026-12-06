@@ -1,0 +1,119 @@
+# API Template
+
+API REST (Spring Boot).
+
+## Requisitos
+
+- JDK 21 o superior (`java -version`)
+- Variable de entorno `JAVA_HOME` apuntando al JDK (la carpeta que contiene `bin`)
+- PostgreSQL en ejecución con una base de datos `cardbase`
+
+Crear la base de datos (una sola vez):
+
+```powershell
+psql -U postgres -c "CREATE DATABASE cardbase;"
+```
+
+## Variables de entorno
+
+Estas variables **no se guardan en el repositorio**. Se definen en la terminal
+donde se ejecuta la aplicación (PowerShell).
+
+| Variable      | Para qué sirve                           |
+|---------------|------------------------------------------|
+| `DB_PASSWORD` | Contraseña del usuario de PostgreSQL     |
+| `JWT_SECRET`  | Clave (Base64, 32 bytes) para firmar JWT |
+
+### Generar `JWT_SECRET`
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+```
+
+Para ver el valor generado: `echo $env:JWT_SECRET` (debe ser una cadena Base64 de 44 caracteres).
+Funciona en Windows PowerShell 5.1 y en PowerShell 7.
+
+### Definir `DB_PASSWORD`
+
+```powershell
+$env:DB_PASSWORD = "tu_password"
+```
+
+> Las variables definidas con `$env:` solo existen en esa terminal. Si abres
+> una nueva, hay que definirlas otra vez.
+
+## Iniciar la aplicación
+
+Desde la raíz del proyecto, en la misma terminal donde definiste las variables:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Por defecto se usa el perfil `dev`. La API queda en <http://localhost:8080> y
+Swagger UI en <http://localhost:8080/swagger-ui.html>.
+
+## Script completo (copiar y pegar)
+
+```powershell
+# 1. Secreto JWT
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+
+# 2. Contraseña de la base de datos
+$env:DB_PASSWORD = "tu_password"
+
+# 4. Arranque
+.\mvnw.cmd spring-boot:run
+```
+
+> Si generas un `JWT_SECRET` nuevo en cada arranque, los tokens emitidos antes
+> dejan de ser válidos. Para evitarlo en desarrollo, genera el secreto una vez
+> y reutilízalo.
+
+## Perfiles
+
+| Perfil | Uso        | Cómo activarlo                                              |
+|--------|------------|-------------------------------------------------------------|
+| `dev`  | Desarrollo | Por defecto                                                 |
+| `prod` | Producción | `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=prod"` |
+
+En
+
+En `prod` se necesitan además `DB_URL`, `DB_USER`, `ADMIN_USERNAME` y `ADMIN_PASSWORD`:
+
+```powershell
+$env:DB_URL = "jdbc:postgresql://localhost:5432/cardbase"
+$env:DB_USER = "postgres"
+$env:ADMIN_USERNAME = "admin"
+$env:ADMIN_PASSWORD = "ASecurePassword123"
+```
+
+En `dev` el valor de `ADMIN_PASSWORD` por defecto es "DevOnly12345"
+
+## Otros comandos útiles
+
+```powershell
+.\mvnw.cmd compile            # compilar
+.\mvnw.cmd verify             # compilar y ejecutar pruebas
+.\mvnw.cmd clean package      # generar el .jar en target/
+```
+
+## Errores frecuentes
+
+| Mensaje                                         | Causa                                           |
+|-------------------------------------------------|-------------------------------------------------|
+| `Could not resolve placeholder 'JWT_SECRET'`    | Falta definir `$env:JWT_SECRET`                 |
+| `Could not resolve placeholder 'DB_PASSWORD'`   | Falta definir `$env:DB_PASSWORD`                |
+| `password authentication failed`                | Usuario o contraseña de PostgreSQL incorrectos  |
+| `Connection refused`                            | PostgreSQL no está en ejecución                 |
+| `database "cardbase" does not exist`            | Falta crear la base de datos                    |
+| `WeakKeyException`                              | `JWT_SECRET` decodificado mide menos de 32 bytes |
+| `JAVA_HOME not found`                           | `JAVA_HOME` no está configurada                 |
